@@ -6,6 +6,7 @@
   <title>บันทึกการเติมน้ำมันส่วนตัว</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="เติมน้ำมัน">
@@ -18,6 +19,8 @@
       --muted: #94a3b8;
       --personal: #10b981;
       --fleet: #3b82f6;
+      --g95: #f59e0b;
+      --e20: #06b6d4;
       --accent: #f59e0b;
       --danger: #ef4444;
       --border: #334155;
@@ -47,15 +50,22 @@
     .text-personal { color: var(--personal); }
     .text-fleet { color: var(--fleet); }
     .text-accent { color: var(--accent); }
+    .text-g95 { color: var(--g95); }
+    .text-e20 { color: var(--e20); }
 
     /* Form Card */
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 16px; }
-    .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
-    .type-btn { padding: 12px; border-radius: 10px; border: 2px solid var(--border); background: #0f172a; color: var(--muted); font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    .card-title { font-size: 0.92rem; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .type-btn { padding: 11px; border-radius: 10px; border: 2px solid var(--border); background: #0f172a; color: var(--muted); font-size: 0.92rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
     .type-btn.active-personal { border-color: var(--personal); background: rgba(16, 185, 129, 0.15); color: var(--personal); }
     .type-btn.active-fleet { border-color: var(--fleet); background: rgba(59, 130, 246, 0.15); color: var(--fleet); }
+    .type-btn.active-g95 { border-color: var(--g95); background: rgba(245, 158, 11, 0.16); color: var(--g95); }
+    .type-btn.active-e20 { border-color: var(--e20); background: rgba(6, 182, 212, 0.16); color: var(--e20); }
 
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .section-mini-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 5px; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
     .form-group { display: flex; flex-direction: column; gap: 4px; }
     .form-group.full { grid-column: span 2; }
     label { font-size: 0.78rem; color: var(--muted); }
@@ -75,6 +85,15 @@
     }
     .btn-submit:active { opacity: 0.85; }
 
+    /* Charts */
+    .chart-tabs { display: flex; gap: 6px; }
+    .chart-tab { background: #0f172a; border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 99px; font-size: 0.72rem; cursor: pointer; }
+    .chart-tab.active { background: #334155; color: var(--text); border-color: #64748b; font-weight: 600; }
+    .chart-box { background: #0f172a; border-radius: 10px; padding: 10px; border: 1px solid var(--border); }
+    canvas { width: 100%; height: 190px; display: block; }
+    .chart-legend { display: flex; gap: 14px; justify-content: center; margin-top: 8px; font-size: 0.72rem; color: var(--muted); }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+
     /* History */
     .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .history-header h2 { font-size: 1rem; }
@@ -83,10 +102,12 @@
     
     .log-item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; position: relative; }
     .log-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .tag { font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+    .tag { font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 6px; display: inline-block; }
     .tag-personal { background: rgba(16, 185, 129, 0.2); color: var(--personal); }
     .tag-fleet { background: rgba(59, 130, 246, 0.2); color: var(--fleet); }
-    .tag-full { background: rgba(245, 158, 11, 0.2); color: var(--accent); margin-left: 4px; }
+    .tag-g95 { background: rgba(245, 158, 11, 0.2); color: var(--g95); margin-left: 4px; }
+    .tag-e20 { background: rgba(6, 182, 212, 0.2); color: var(--e20); margin-left: 4px; }
+    .tag-full { background: rgba(248, 250, 252, 0.14); color: #f8fafc; margin-left: 4px; }
     .log-date { font-size: 0.78rem; color: var(--muted); }
     .log-main { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
     .log-amount { font-size: 1.15rem; font-weight: 700; }
@@ -127,6 +148,16 @@
       <div class="stat-val text-fleet" id="sum-fleet-baht">0 ฿</div>
       <div class="stat-sub" id="sum-fleet-liters">0.00 ลิตร</div>
     </div>
+    <div class="stat-card">
+      <div class="stat-label">แก๊สโซฮอล์ 95</div>
+      <div class="stat-val text-g95" id="sum-g95-baht">0 ฿</div>
+      <div class="stat-sub" id="sum-g95-liters">0.00 ลิตร</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">E20</div>
+      <div class="stat-val text-e20" id="sum-e20-baht">0 ฿</div>
+      <div class="stat-sub" id="sum-e20-liters">0.00 ลิตร</div>
+    </div>
     <div class="stat-card full-width">
       <div>
         <div class="stat-label">ต้นทุนเฉลี่ยรวม (บาท/กม.)</div>
@@ -141,12 +172,23 @@
 
   <!-- Input Form -->
   <div class="card">
+    <div class="section-mini-label">ประเภทการจ่ายเงิน</div>
     <div class="type-toggle">
       <button type="button" class="type-btn active-personal" id="btn-personal" onclick="setType('personal')">
         👤 เติมเอง (ส่วนตัว)
       </button>
       <button type="button" class="type-btn" id="btn-fleet" onclick="setType('fleet')">
         🏢 ฟลีทการ์ดบริษัท
+      </button>
+    </div>
+
+    <div class="section-mini-label">ชนิดน้ำมัน</div>
+    <div class="type-toggle">
+      <button type="button" class="type-btn active-g95" id="btn-g95" onclick="setFuel('95')">
+        🟠 แก๊สโซฮอล์ 95
+      </button>
+      <button type="button" class="type-btn" id="btn-e20" onclick="setFuel('E20')">
+        🔵 E20
       </button>
     </div>
 
@@ -174,7 +216,7 @@
         </div>
         <div class="form-group">
           <label>หมายเหตุ (ไม่บังคับ)</label>
-          <input type="text" id="inp-note" placeholder="เช่น ปตท. บางปะอิน">
+          <input type="text" id="inp-note" placeholder="เช่น PT / Shell">
         </div>
         <div class="form-group full">
           <label class="checkbox-row">
@@ -185,6 +227,21 @@
       </div>
       <button type="submit" class="btn-submit">บันทึกการเติมน้ำมัน</button>
     </form>
+  </div>
+
+  <!-- Summary Charts -->
+  <div class="card">
+    <div class="card-title">
+      <span>📊 กราฟสรุป</span>
+      <div class="chart-tabs">
+        <button type="button" class="chart-tab active" id="tab-monthly" onclick="setChartMode('monthly')">รายเดือน (฿)</button>
+        <button type="button" class="chart-tab" id="tab-kml" onclick="setChartMode('kml')">กม./ลิตร</button>
+      </div>
+    </div>
+    <div class="chart-box">
+      <canvas id="summary-chart" width="480" height="200"></canvas>
+      <div class="chart-legend" id="chart-legend"></div>
+    </div>
   </div>
 
   <!-- History -->
@@ -203,6 +260,8 @@
   <script>
     const STORAGE_KEY = 'personal_fuel_tracker_v1';
     let currentType = 'personal';
+    let currentFuel = '95';
+    let chartMode = 'monthly';
     let logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     let pendingDeleteId = null;
 
@@ -219,6 +278,19 @@
       currentType = type;
       document.getElementById('btn-personal').className = 'type-btn' + (type === 'personal' ? ' active-personal' : '');
       document.getElementById('btn-fleet').className = 'type-btn' + (type === 'fleet' ? ' active-fleet' : '');
+    }
+
+    function setFuel(fuel) {
+      currentFuel = fuel;
+      document.getElementById('btn-g95').className = 'type-btn' + (fuel === '95' ? ' active-g95' : '');
+      document.getElementById('btn-e20').className = 'type-btn' + (fuel === 'E20' ? ' active-e20' : '');
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      document.getElementById('tab-monthly').className = 'chart-tab' + (mode === 'monthly' ? ' active' : '');
+      document.getElementById('tab-kml').className = 'chart-tab' + (mode === 'kml' ? ' active' : '');
+      render();
     }
 
     function autoCalc(changed) {
@@ -250,6 +322,7 @@
       logs.push({
         id: Date.now(),
         type: currentType,
+        fuelType: currentFuel,
         date,
         odo,
         amount,
@@ -292,23 +365,172 @@
       render();
     }
 
+    function drawChart(computed) {
+      const canvas = document.getElementById('summary-chart');
+      const legend = document.getElementById('chart-legend');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(260, rect.width || 320);
+      const height = 190;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      const padL = 42, padR = 14, padT = 18, padB = 28;
+      const chartW = width - padL - padR;
+      const chartH = height - padT - padB;
+
+      if (chartMode === 'monthly') {
+        legend.innerHTML = `
+          <span><span class="legend-dot" style="background:#10b981"></span>เติมเอง</span>
+          <span><span class="legend-dot" style="background:#3b82f6"></span>ฟลีทการ์ด</span>
+        `;
+        const byMonth = {};
+        computed.forEach(item => {
+          const m = (item.date || '').slice(0, 7);
+          if (!m) return;
+          if (!byMonth[m]) byMonth[m] = { personal: 0, fleet: 0 };
+          if (item.type === 'personal') byMonth[m].personal += item.amount;
+          else byMonth[m].fleet += item.amount;
+        });
+        const keys = Object.keys(byMonth).sort().slice(-6);
+        if (keys.length === 0) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('ยังไม่มีข้อมูลสำหรับสร้างกราฟ', width / 2, height / 2);
+          return;
+        }
+        const maxVal = Math.max(100, ...keys.map(k => byMonth[k].personal + byMonth[k].fleet)) * 1.15;
+        // Grid lines
+        ctx.strokeStyle = '#1e293b';
+        ctx.fillStyle = '#64748b';
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'right';
+        for (let i = 0; i <= 3; i++) {
+          const y = padT + chartH - (chartH * i / 3);
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(width - padR, y); ctx.stroke();
+          ctx.fillText(Math.round(maxVal * i / 3).toLocaleString(), padL - 6, y + 3);
+        }
+        const step = chartW / keys.length;
+        const barW = Math.min(34, step * 0.56);
+        ctx.textAlign = 'center';
+        keys.forEach((k, idx) => {
+          const x = padL + step * idx + (step - barW) / 2;
+          const pVal = byMonth[k].personal;
+          const fVal = byMonth[k].fleet;
+          const pH = (pVal / maxVal) * chartH;
+          const fH = (fVal / maxVal) * chartH;
+
+          // Personal bottom
+          ctx.fillStyle = '#10b981';
+          ctx.fillRect(x, padT + chartH - pH, barW, pH);
+          // Fleet top
+          ctx.fillStyle = '#3b82f6';
+          ctx.fillRect(x, padT + chartH - pH - fH, barW, fH);
+
+          // Total label
+          const tot = Math.round(pVal + fVal);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '10px sans-serif';
+          ctx.fillText(tot.toLocaleString(), x + barW / 2, padT + chartH - pH - fH - 5);
+
+          // Month label
+          ctx.fillStyle = '#94a3b8';
+          const shortM = k.slice(5) + '/' + k.slice(2, 4);
+          ctx.fillText(shortM, x + barW / 2, height - 10);
+        });
+      } else {
+        legend.innerHTML = `
+          <span><span class="legend-dot" style="background:#f59e0b"></span>95</span>
+          <span><span class="legend-dot" style="background:#06b6d4"></span>E20</span>
+        `;
+        const pts = computed.filter(i => i.segmentKml !== null).slice(-8);
+        if (pts.length === 0) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('เติมเต็มถังอย่างน้อย 2 ครั้งเพื่อดูกราฟ กม./ลิตร', width / 2, height / 2);
+          return;
+        }
+        const vals = pts.map(p => p.segmentKml);
+        const minV = Math.max(0, Math.floor(Math.min(...vals) - 2));
+        const maxV = Math.ceil(Math.max(...vals) + 2);
+        const range = Math.max(1, maxV - minV);
+
+        ctx.strokeStyle = '#1e293b';
+        ctx.fillStyle = '#64748b';
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'right';
+        for (let i = 0; i <= 3; i++) {
+          const y = padT + chartH - (chartH * i / 3);
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(width - padR, y); ctx.stroke();
+          ctx.fillText((minV + range * i / 3).toFixed(1), padL - 6, y + 3);
+        }
+
+        const step = pts.length > 1 ? chartW / (pts.length - 1) : 0;
+        const coords = pts.map((p, idx) => ({
+          x: pts.length > 1 ? padL + step * idx : padL + chartW / 2,
+          y: padT + chartH - ((p.segmentKml - minV) / range) * chartH,
+          val: p.segmentKml,
+          fuel: p.fuelType || '95',
+          date: (p.date || '').slice(5)
+        }));
+
+        if (coords.length > 1) {
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          coords.forEach((c, i) => i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y));
+          ctx.stroke();
+        }
+
+        ctx.textAlign = 'center';
+        coords.forEach(c => {
+          ctx.fillStyle = c.fuel === 'E20' ? '#06b6d4' : '#f59e0b';
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '10px sans-serif';
+          ctx.fillText(c.val.toFixed(1), c.x, c.y - 9);
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(c.date, c.x, height - 10);
+        });
+      }
+    }
+
     function render() {
       const listEl = document.getElementById('history-list');
       document.getElementById('log-count').textContent = logs.length;
 
       let totalPersonalBaht = 0, totalPersonalLiters = 0;
       let totalFleetBaht = 0, totalFleetLiters = 0;
+      let totalG95Baht = 0, totalG95Liters = 0;
+      let totalE20Baht = 0, totalE20Liters = 0;
       let totalAllLiters = 0;
 
       let lastFullIndex = -1;
       let lastFullSegmentKml = null;
       const computed = logs.map((item, idx) => {
+        const fuel = item.fuelType || '95';
         if (item.type === 'personal') {
           totalPersonalBaht += item.amount;
           totalPersonalLiters += item.liters;
         } else {
           totalFleetBaht += item.amount;
           totalFleetLiters += item.liters;
+        }
+        if (fuel === 'E20') {
+          totalE20Baht += item.amount;
+          totalE20Liters += item.liters;
+        } else {
+          totalG95Baht += item.amount;
+          totalG95Liters += item.liters;
         }
         totalAllLiters += item.liters;
 
@@ -330,7 +552,7 @@
           lastFullIndex = idx;
         }
 
-        return { ...item, diffKm, segmentKml };
+        return { ...item, fuelType: fuel, diffKm, segmentKml };
       });
 
       const totalKm = logs.length >= 2 ? logs[logs.length - 1].odo - logs[0].odo : 0;
@@ -347,9 +569,16 @@
       document.getElementById('sum-fleet-baht').textContent = `${totalFleetBaht.toLocaleString(undefined, { maximumFractionDigits: 2 })} ฿`;
       document.getElementById('sum-fleet-liters').textContent = `${totalFleetLiters.toFixed(2)} ลิตร`;
 
+      document.getElementById('sum-g95-baht').textContent = `${totalG95Baht.toLocaleString(undefined, { maximumFractionDigits: 2 })} ฿`;
+      document.getElementById('sum-g95-liters').textContent = `${totalG95Liters.toFixed(2)} ลิตร`;
+      document.getElementById('sum-e20-baht').textContent = `${totalE20Baht.toLocaleString(undefined, { maximumFractionDigits: 2 })} ฿`;
+      document.getElementById('sum-e20-liters').textContent = `${totalE20Liters.toFixed(2)} ลิตร`;
+
       const totalBaht = totalPersonalBaht + totalFleetBaht;
       document.getElementById('sum-baht-per-km').textContent = totalKm > 0 ? `${(totalBaht / totalKm).toFixed(2)} ฿/กม.` : '-';
       document.getElementById('sum-personal-per-km').textContent = totalKm > 0 ? `${(totalPersonalBaht / totalKm).toFixed(2)} ฿/กม.` : '-';
+
+      drawChart(computed);
 
       if (computed.length === 0) {
         listEl.innerHTML = '<div class="empty-state">ยังไม่มีข้อมูลการเติมน้ำมัน<br>เริ่มบันทึกครั้งแรกด้านบนได้เลยครับ</div>';
@@ -362,6 +591,9 @@
             <div>
               <span class="tag ${item.type === 'personal' ? 'tag-personal' : 'tag-fleet'}">
                 ${item.type === 'personal' ? 'เติมเอง' : 'ฟลีทการ์ด'}
+              </span>
+              <span class="tag ${item.fuelType === 'E20' ? 'tag-e20' : 'tag-g95'}">
+                ${item.fuelType}
               </span>
               ${item.isFull ? '<span class="tag tag-full">เต็มถัง</span>' : ''}
             </div>
@@ -418,6 +650,7 @@
       e.target.value = '';
     }
 
+    window.addEventListener('resize', () => render());
     render();
   </script>
 </body>
