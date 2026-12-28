@@ -40,6 +40,22 @@
     #toast.show { opacity: 1; }
     #toast.error { background: #ef4444; color: #f8fafc; }
 
+    /* Month Filter Bar */
+    .filter-bar {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px;
+    }
+    .filter-btn {
+      background: #0f172a; border: 1px solid var(--border); color: var(--text);
+      width: 34px; height: 34px; border-radius: 8px; font-size: 1rem; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .filter-btn:disabled { opacity: 0.35; cursor: default; }
+    .filter-select {
+      flex: 1; background: #0f172a; border: 1px solid var(--border); color: var(--text);
+      padding: 8px 10px; border-radius: 8px; font-size: 0.92rem; font-weight: 600; outline: none; text-align: center;
+    }
+
     /* Summary Grid */
     .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
     .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
@@ -125,6 +141,15 @@
     ⛽ บันทึกเติมน้ำมัน
     <span class="badge-sub">Local Only</span>
   </h1>
+
+  <!-- Month Filter -->
+  <div class="filter-bar">
+    <button type="button" class="filter-btn" id="btn-prev-month" onclick="shiftMonth(-1)" title="เดือนก่อนหน้า">‹</button>
+    <select class="filter-select" id="month-filter" onchange="onMonthChange(this.value)">
+      <option value="all">สรุปทั้งหมด (ทุกเดือน)</option>
+    </select>
+    <button type="button" class="filter-btn" id="btn-next-month" onclick="shiftMonth(1)" title="เดือนถัดไป">›</button>
+  </div>
 
   <!-- Summary -->
   <div class="summary-grid">
@@ -259,13 +284,63 @@
 
   <script>
     const STORAGE_KEY = 'personal_fuel_tracker_v1';
+    const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     let currentType = 'personal';
     let currentFuel = '95';
     let chartMode = 'monthly';
+    let selectedMonth = 'all';
     let logs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     let pendingDeleteId = null;
 
     document.getElementById('inp-date').valueAsDate = new Date();
+
+    function formatMonthLabel(ym) {
+      if (!ym || ym.length < 7) return ym;
+      const y = parseInt(ym.slice(0, 4), 10) + 543;
+      const m = parseInt(ym.slice(5, 7), 10) - 1;
+      return `${THAI_MONTHS[m] || ym.slice(5, 7)} ${y}`;
+    }
+
+    function getAvailableMonths() {
+      const set = new Set();
+      logs.forEach(l => {
+        if (l.date && l.date.length >= 7) set.add(l.date.slice(0, 7));
+      });
+      return Array.from(set).sort();
+    }
+
+    function updateMonthDropdown() {
+      const sel = document.getElementById('month-filter');
+      const months = getAvailableMonths();
+      if (selectedMonth !== 'all' && !months.includes(selectedMonth)) {
+        selectedMonth = 'all';
+      }
+      const prevVal = selectedMonth;
+      sel.innerHTML = `<option value="all">สรุปทั้งหมด (ทุกเดือน)</option>` +
+        months.slice().reverse().map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
+      sel.value = prevVal;
+
+      const idx = months.indexOf(selectedMonth);
+      document.getElementById('btn-prev-month').disabled = months.length === 0 || selectedMonth === 'all' ? (months.length === 0) : (idx <= 0);
+      document.getElementById('btn-next-month').disabled = selectedMonth === 'all' || (idx >= months.length - 1);
+    }
+
+    function onMonthChange(val) {
+      selectedMonth = val;
+      render();
+    }
+
+    function shiftMonth(dir) {
+      const months = getAvailableMonths();
+      if (months.length === 0) return;
+      if (selectedMonth === 'all') {
+        selectedMonth = dir < 0 ? months[months.length - 1] : months[0];
+      } else {
+        const idx = months.indexOf(selectedMonth) + dir;
+        if (idx >= 0 && idx < months.length) selectedMonth = months[idx];
+      }
+      render();
+    }
 
     function showToast(msg, isError = false) {
       const t = document.getElementById('toast');
@@ -365,7 +440,7 @@
       render();
     }
 
-    function drawChart(computed) {
+    function drawChart(allComputed) {
       const canvas = document.getElementById('summary-chart');
       const legend = document.getElementById('chart-legend');
       const dpr = window.devicePixelRatio || 1;
@@ -388,7 +463,7 @@
           <span><span class="legend-dot" style="background:#3b82f6"></span>ฟลีทการ์ด</span>
         `;
         const byMonth = {};
-        computed.forEach(item => {
+        allComputed.forEach(item => {
           const m = (item.date || '').slice(0, 7);
           if (!m) return;
           if (!byMonth[m]) byMonth[m] = { personal: 0, fleet: 0 };
@@ -404,7 +479,6 @@
           return;
         }
         const maxVal = Math.max(100, ...keys.map(k => byMonth[k].personal + byMonth[k].fleet)) * 1.15;
-        // Grid lines
         ctx.strokeStyle = '#1e293b';
         ctx.fillStyle = '#64748b';
         ctx.font = '10px sans-serif';
@@ -424,30 +498,33 @@
           const pH = (pVal / maxVal) * chartH;
           const fH = (fVal / maxVal) * chartH;
 
-          // Personal bottom
+          const isSelected = selectedMonth === 'all' || selectedMonth === k;
+          ctx.globalAlpha = isSelected ? 1 : 0.35;
+
           ctx.fillStyle = '#10b981';
           ctx.fillRect(x, padT + chartH - pH, barW, pH);
-          // Fleet top
           ctx.fillStyle = '#3b82f6';
           ctx.fillRect(x, padT + chartH - pH - fH, barW, fH);
 
-          // Total label
           const tot = Math.round(pVal + fVal);
           ctx.fillStyle = '#cbd5e1';
           ctx.font = '10px sans-serif';
           ctx.fillText(tot.toLocaleString(), x + barW / 2, padT + chartH - pH - fH - 5);
 
-          // Month label
-          ctx.fillStyle = '#94a3b8';
+          ctx.fillStyle = isSelected ? '#f8fafc' : '#94a3b8';
           const shortM = k.slice(5) + '/' + k.slice(2, 4);
           ctx.fillText(shortM, x + barW / 2, height - 10);
+          ctx.globalAlpha = 1;
         });
       } else {
         legend.innerHTML = `
           <span><span class="legend-dot" style="background:#f59e0b"></span>95</span>
           <span><span class="legend-dot" style="background:#06b6d4"></span>E20</span>
         `;
-        const pts = computed.filter(i => i.segmentKml !== null).slice(-8);
+        const sourceList = selectedMonth === 'all'
+          ? allComputed
+          : allComputed.filter(i => (i.date || '').startsWith(selectedMonth));
+        const pts = sourceList.filter(i => i.segmentKml !== null).slice(-8);
         if (pts.length === 0) {
           ctx.fillStyle = '#94a3b8';
           ctx.font = '13px sans-serif';
@@ -505,35 +582,12 @@
     }
 
     function render() {
-      const listEl = document.getElementById('history-list');
-      document.getElementById('log-count').textContent = logs.length;
+      updateMonthDropdown();
 
-      let totalPersonalBaht = 0, totalPersonalLiters = 0;
-      let totalFleetBaht = 0, totalFleetLiters = 0;
-      let totalG95Baht = 0, totalG95Liters = 0;
-      let totalE20Baht = 0, totalE20Liters = 0;
-      let totalAllLiters = 0;
-
+      // Compute diffKm & fill-to-fill segmentKml across ALL logs first so cross-month fills stay accurate
       let lastFullIndex = -1;
-      let lastFullSegmentKml = null;
-      const computed = logs.map((item, idx) => {
+      const allComputed = logs.map((item, idx) => {
         const fuel = item.fuelType || '95';
-        if (item.type === 'personal') {
-          totalPersonalBaht += item.amount;
-          totalPersonalLiters += item.liters;
-        } else {
-          totalFleetBaht += item.amount;
-          totalFleetLiters += item.liters;
-        }
-        if (fuel === 'E20') {
-          totalE20Baht += item.amount;
-          totalE20Liters += item.liters;
-        } else {
-          totalG95Baht += item.amount;
-          totalG95Liters += item.liters;
-        }
-        totalAllLiters += item.liters;
-
         let diffKm = idx > 0 ? item.odo - logs[idx - 1].odo : 0;
         let segmentKml = null;
 
@@ -546,18 +600,58 @@
             }
             if (segKm > 0 && segLiters > 0) {
               segmentKml = segKm / segLiters;
-              lastFullSegmentKml = segmentKml;
             }
           }
           lastFullIndex = idx;
         }
-
         return { ...item, fuelType: fuel, diffKm, segmentKml };
       });
 
-      const totalKm = logs.length >= 2 ? logs[logs.length - 1].odo - logs[0].odo : 0;
-      const litersAfterFirst = logs.length >= 2 ? totalAllLiters - logs[0].liters : totalAllLiters;
-      const avgKml = (totalKm > 0 && litersAfterFirst > 0) ? (totalKm / litersAfterFirst) : null;
+      // Filter by selectedMonth for summary cards & history list
+      const filtered = selectedMonth === 'all'
+        ? allComputed
+        : allComputed.filter(i => (i.date || '').startsWith(selectedMonth));
+
+      const listEl = document.getElementById('history-list');
+      document.getElementById('log-count').textContent = filtered.length;
+
+      let totalPersonalBaht = 0, totalPersonalLiters = 0;
+      let totalFleetBaht = 0, totalFleetLiters = 0;
+      let totalG95Baht = 0, totalG95Liters = 0;
+      let totalE20Baht = 0, totalE20Liters = 0;
+      let totalAllLiters = 0;
+      let totalKmFiltered = 0;
+      let lastFullSegmentKml = null;
+
+      filtered.forEach(item => {
+        if (item.type === 'personal') {
+          totalPersonalBaht += item.amount;
+          totalPersonalLiters += item.liters;
+        } else {
+          totalFleetBaht += item.amount;
+          totalFleetLiters += item.liters;
+        }
+        if (item.fuelType === 'E20') {
+          totalE20Baht += item.amount;
+          totalE20Liters += item.liters;
+        } else {
+          totalG95Baht += item.amount;
+          totalG95Liters += item.liters;
+        }
+        totalAllLiters += item.liters;
+        totalKmFiltered += Math.max(0, item.diffKm);
+        if (item.segmentKml !== null) lastFullSegmentKml = item.segmentKml;
+      });
+
+      const totalKm = selectedMonth === 'all'
+        ? (filtered.length >= 2 ? filtered[filtered.length - 1].odo - filtered[0].odo : 0)
+        : totalKmFiltered;
+
+      const litersForAvg = selectedMonth === 'all'
+        ? (filtered.length >= 2 ? totalAllLiters - filtered[0].liters : totalAllLiters)
+        : totalAllLiters;
+
+      const avgKml = (totalKm > 0 && litersForAvg > 0) ? (totalKm / litersForAvg) : null;
 
       document.getElementById('sum-full-kml').textContent = lastFullSegmentKml ? `${lastFullSegmentKml.toFixed(2)} กม./ล.` : '-';
       document.getElementById('sum-full-note').textContent = lastFullSegmentKml ? 'คำนวณจากเต็มถัง-เต็มถัง' : 'รอเติมเต็มถังครบ 2 ครั้ง';
@@ -578,14 +672,14 @@
       document.getElementById('sum-baht-per-km').textContent = totalKm > 0 ? `${(totalBaht / totalKm).toFixed(2)} ฿/กม.` : '-';
       document.getElementById('sum-personal-per-km').textContent = totalKm > 0 ? `${(totalPersonalBaht / totalKm).toFixed(2)} ฿/กม.` : '-';
 
-      drawChart(computed);
+      drawChart(allComputed);
 
-      if (computed.length === 0) {
-        listEl.innerHTML = '<div class="empty-state">ยังไม่มีข้อมูลการเติมน้ำมัน<br>เริ่มบันทึกครั้งแรกด้านบนได้เลยครับ</div>';
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="empty-state">ยังไม่มีข้อมูลการเติมน้ำมันในเดือนนี้<br>เริ่มบันทึกด้านบนได้เลยครับ</div>';
         return;
       }
 
-      listEl.innerHTML = computed.slice().reverse().map(item => `
+      listEl.innerHTML = filtered.slice().reverse().map(item => `
         <div class="log-item">
           <div class="log-top">
             <div>
